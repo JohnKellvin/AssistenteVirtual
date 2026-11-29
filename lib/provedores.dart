@@ -251,6 +251,46 @@ class NucleoPesquisa {
     return ResultadoIA(null, configurados.length, falhas);
   }
 
+  /// Testa uma chave de IA com uma pergunta mínima. Devolve (funcionou, mensagem).
+  Future<(bool, String)> testarIA(ProvedorIA p, String k) async {
+    try {
+      final r = await (p.gemini
+              ? _gemini(p, k, 'Responda só com a palavra ok.', 'Teste.')
+              : _openai(p, k, 'Responda só com a palavra ok.', 'Teste.'))
+          .timeout(const Duration(seconds: 20));
+      if (r != null && r.trim().isNotEmpty) {
+        return (true, 'Funcionou. A chave de ${p.nome} está válida.');
+      }
+      return (false, 'A chave foi aceita, mas a resposta veio vazia. Tente de novo.');
+    } on _FalhaHttpIA catch (e) {
+      return (false, '${p.nome}: ${_motivoHttp(e.status)} (erro ${e.status}).');
+    } on TimeoutException {
+      return (false, 'Demorou demais para responder. Confira a internet.');
+    } catch (_) {
+      return (false, 'Não consegui falar com ${p.nome}. Confira a internet.');
+    }
+  }
+
+  /// Testa uma chave de buscador (tavily, serper ou brave).
+  Future<(bool, String)> testarBusca(String id, String k) async {
+    try {
+      final r = id == 'tavily'
+          ? await _tavily('teste', k)
+          : id == 'serper'
+              ? await _serper('teste', k)
+              : await _brave('teste', k);
+      return r.isEmpty
+          ? (false, 'A chave foi aceita, mas a busca não trouxe resultados.')
+          : (true, 'Funcionou. A chave está válida.');
+    } on TimeoutException {
+      return (false, 'Demorou demais para responder. Confira a internet.');
+    } catch (e) {
+      final m = RegExp(r'\d{3}').firstMatch('$e');
+      final codigo = m == null ? null : int.tryParse(m.group(0)!);
+      return (false, codigo == null ? 'Não consegui testar a chave.' : 'Recusada: ${_motivoHttp(codigo)} (erro $codigo).');
+    }
+  }
+
   String _motivoHttp(int status) {
     if (status == 401) return 'chave inválida';
     if (status == 402) return 'provedor exige plano pago';

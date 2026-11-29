@@ -3,6 +3,7 @@ import 'package:android_intent_plus/flag.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:installed_apps/installed_apps.dart';
 import 'package:installed_apps/app_info.dart';
+import 'agenda.dart';
 import 'cerebro.dart';
 
 /// Executa as ações no Android usando intents do sistema.
@@ -80,6 +81,24 @@ class Acoes {
     return 'Não achei esse aplicativo no aparelho.';
   }
 
+  static const _meses = [
+    'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+    'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+  ];
+
+  static String _quando(DateTime d) {
+    final agora = DateTime.now();
+    final hoje0 = DateTime(agora.year, agora.month, agora.day);
+    final diff = DateTime(d.year, d.month, d.day).difference(hoje0).inDays;
+    final hora = d.minute == 0 ? '${d.hour} horas' : '${d.hour} e ${d.minute}';
+    final dia = diff == 0
+        ? 'hoje'
+        : diff == 1
+            ? 'amanhã'
+            : 'o dia ${d.day} de ${_meses[d.month - 1]}';
+    return '$dia às $hora';
+  }
+
   static Future<String?> executar(AcaoPedida a) async {
     try {
       switch (a.tipo) {
@@ -108,6 +127,14 @@ class Acoes {
           return null;
         case 'evento':
           final ini = int.parse(a.dados['inicio']!);
+          // Com permissão de agenda, grava direto; sem ela, abre a agenda preenchida.
+          if (await Agenda.permitida()) {
+            final feito = await Agenda.criar(
+                a.dados['titulo']!, DateTime.fromMillisecondsSinceEpoch(ini));
+            if (feito) {
+              return 'Marquei ${a.dados['titulo']} para ${_quando(DateTime.fromMillisecondsSinceEpoch(ini))}, ${a.dados['tratamento'] ?? 'Senhor'}.';
+            }
+          }
           await AndroidIntent(
             action: 'android.intent.action.INSERT',
             data: 'content://com.android.calendar/events',
@@ -119,6 +146,23 @@ class Acoes {
             flags: [Flag.FLAG_ACTIVITY_NEW_TASK],
           ).launch();
           return null;
+        case 'agenda_ler':
+          final trat = a.dados['tratamento'] ?? 'Senhor';
+          if (!await Agenda.permitida()) {
+            return 'Preciso da permissão de agenda para ler os seus compromissos, $trat.';
+          }
+          final agora = DateTime.now();
+          final hoje0 = DateTime(agora.year, agora.month, agora.day);
+          final dia = a.dados['dia'];
+          final inicioDia = dia == 'amanha' ? hoje0.add(const Duration(days: 1)) : hoje0;
+          final fimDia = dia == 'semana'
+              ? hoje0.add(const Duration(days: 7))
+              : inicioDia.add(const Duration(days: 1));
+          final lista = await Agenda.listar(inicioDia, fimDia);
+          return Agenda.falarLista(
+              lista,
+              dia == 'amanha' ? 'amanhã' : dia == 'semana' ? 'nesta semana' : 'hoje',
+              trat);
         case 'ligar':
           await AndroidIntent(
             action: 'android.intent.action.DIAL',

@@ -9,6 +9,7 @@ import 'cofre_obsidian.dart';
 import 'janela.dart';
 import 'modelo_local.dart';
 import 'provedores.dart';
+import 'tela_chaves.dart';
 import 'versao.dart';
 import 'voz.dart';
 
@@ -26,6 +27,7 @@ class _TelaConfigState extends State<TelaConfig> {
   late final TextEditingController _sobre;
   final Map<String, TextEditingController> _chaves = {};
   late final TextEditingController _hf;
+  late final TextEditingController _cidade;
   final Set<String> _chavesSalvas = {};
   final Set<String> _removerChaves = {};
   final Map<String, bool> _mostrarChaves = {};
@@ -68,6 +70,7 @@ class _TelaConfigState extends State<TelaConfig> {
     _sobre = TextEditingController(text: p.getString('sobre') ?? '');
     // Os segredos não voltam para os campos de texto ao abrir as configurações.
     _hf = TextEditingController();
+    _cidade = TextEditingController(text: p.getString('cidade') ?? '');
     _janelinha = p.getBool('janelinha') ?? true;
     _indicadorMidia = p.getBool('indicador_midia') ?? true;
     _usarNotas = p.getBool('usar_notas') ?? false;
@@ -137,6 +140,7 @@ class _TelaConfigState extends State<TelaConfig> {
         _tratamento.text.trim().isEmpty ? 'Senhor' : _tratamento.text.trim(),
       );
       await p.setString('sobre', _sobre.text.trim());
+      await p.setString('cidade', _cidade.text.trim());
       await p.setBool('janelinha', _janelinha);
       await p.setBool('indicador_midia', _indicadorMidia);
       await p.setBool('acordar_por_voz', _acordarVoz);
@@ -209,6 +213,13 @@ class _TelaConfigState extends State<TelaConfig> {
     }
   }
 
+  Future<void> _abrirChaves() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => TelaChaves(prefs: widget.prefs)),
+    );
+    await _carregarEstadoChaves();
+  }
+
   Future<void> _amostraVoz() async {
     await _tts.stop();
     await _tts.setLanguage('pt-BR');
@@ -233,7 +244,7 @@ class _TelaConfigState extends State<TelaConfig> {
     final m = Memoria(widget.prefs);
     await m.esquecer();
     await m.novaConversa();
-    if (mounted) setState(() => _msgModelo = 'Memória apagada.');
+    if (mounted) setState(() => _msgMemoria = 'Memória apagada.');
   }
 
   Future<void> _conectarCofre() async {
@@ -528,77 +539,25 @@ class _TelaConfigState extends State<TelaConfig> {
               child: Text('Ouvir amostra'),
             ),
           ),
-          _titulo(
-            'IAs pela internet',
-            'Cole as chaves. Elas são salvas ao sair desta tela. Elas ficam protegidas neste aparelho. Deixe vazio para manter uma chave salva; use a lixeira para removê-la. Confira se a cota não cobra.',
+          _titulo('Integrações'),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.vpn_key_outlined),
+            title: const Text('Chaves de integração'),
+            subtitle: Text(
+              _chavesCarregadas
+                  ? '${_chavesSalvas.length} chave(s) salva(s). Guia passo a passo, testes e modelo offline.'
+                  : 'Carregando…',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _abrirChaves,
           ),
-          if (!_chavesCarregadas)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: LinearProgressIndicator(),
-            ),
-          if (_erroChaves != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                _erroChaves!,
-                style: const TextStyle(color: Colors.amberAccent),
-              ),
-            ),
-          for (final pr in provedoresIA)
-            _campoChave(
-              pr.id,
-              pr.nome,
-              _chaves[pr.id]!,
-              dica:
-                  'Chave/API em ${pr.ondeCriarChave}. Será protegida neste aparelho.',
-            ),
-          _titulo(
-            'Buscadores gratuitos',
-            'Opcionais. Sem chave ele usa a Wikipedia e o DuckDuckGo, que respondem menos.',
+          const SizedBox(height: 8),
+          _campo(
+            'Minha cidade (para a previsão do tempo)',
+            _cidade,
+            dica: 'Ex.: Salvador. Você também pode pedir "previsão do tempo em Recife".',
           ),
-          for (final e in _buscadores.entries)
-            _campoChave(e.key, e.value, _chaves[e.key]!),
-          _titulo(
-            'Modelo offline',
-            'Gemma 3 de 1 bilhão de parâmetros, cerca de 584 MB. Baixa uma vez, com internet, e depois responde sem internet.',
-          ),
-          _campoChave(
-            'huggingface',
-            'Token do Hugging Face',
-            _hf,
-            dica:
-                'Grátis. Crie conta em huggingface.co, aceite a licença do Gemma em '
-                'huggingface.co/litert-community/Gemma3-1B-IT e crie um token de leitura.',
-          ),
-          if (_progresso != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: LinearProgressIndicator(
-                value: (_progresso! / 100).clamp(0.0, 1.0),
-              ),
-            ),
-          OutlinedButton(
-            onPressed: !_chavesCarregadas || _salvando || _progresso != null
-                ? null
-                : _baixarModelo,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                _modeloOk
-                    ? 'Baixar de novo o modelo offline'
-                    : 'Baixar modelo offline',
-              ),
-            ),
-          ),
-          if (_msgModelo.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _msgModelo,
-                style: const TextStyle(color: Colors.white60, fontSize: 13),
-              ),
-            ),
           _titulo(
             'Obsidian como memória',
             'Escolha a pasta do cofre. O app cria e atualiza uma nota com os fatos lembrados e as conversas recentes. Com a opção de notas ligada, ele também procura nas suas outras notas.',
@@ -715,6 +674,7 @@ class _TelaConfigState extends State<TelaConfig> {
     _tratamento.dispose();
     _sobre.dispose();
     _hf.dispose();
+    _cidade.dispose();
     _tts.stop();
     for (final controller in _chaves.values) {
       controller.dispose();

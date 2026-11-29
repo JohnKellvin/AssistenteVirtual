@@ -1,12 +1,16 @@
 package com.jarvis.jarvis_android
 
+import android.Manifest
+import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.CalendarContract
 import android.provider.DocumentsContract
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -69,6 +73,50 @@ class MainActivity : FlutterActivity() {
                     result.success(a)
                 }
                 "criarAtalho" -> result.success(criarAtalho(call.argument<String>("nome") ?: "Assistente"))
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jarvis/agenda").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "criar" -> {
+                    val titulo = call.argument<String>("titulo") ?: "Compromisso"
+                    val inicio = call.argument<Number>("inicio")?.toLong()
+                    val fim = call.argument<Number>("fim")?.toLong()
+                    if (inicio == null || fim == null) {
+                        result.error("dados", "Faltam dados do compromisso.", null)
+                        return@setMethodCallHandler
+                    }
+                    if (checkSelfPermission(Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+                        result.error("permissao", "Sem permissão de agenda.", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        result.success(criarEvento(titulo, inicio, fim))
+                    } catch (e: Exception) {
+                        result.error("gravacao", e.message, null)
+                    }
+                }
+                "listar" -> {
+                    val inicio = call.argument<Number>("inicio")?.toLong()
+                    val fim = call.argument<Number>("fim")?.toLong()
+                    if (inicio == null || fim == null) {
+                        result.error("dados", "Faltam datas.", null)
+                        return@setMethodCallHandler
+                    }
+                    if (checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+                        result.error("permissao", "Sem permissão de agenda.", null)
+                        return@setMethodCallHandler
+                    }
+                    Thread {
+                        val lista = try {
+                            listarEventos(inicio, fim)
+                        } catch (e: Exception) {
+                            emptyList()
+                        }
+                        runOnUiThread { result.success(lista) }
+                    }.start()
+                }
                 else -> result.notImplemented()
             }
         }
@@ -136,6 +184,51 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    // Cria o compromisso na primeira agenda gravável e visível (a principal, se houver).
+    private fun criarEvento(titulo: String, inicio: Long, fim: Long): Boolean {
+        val cursor = contentResolver.query(
+            CalendarContract.Calendars.CONTENT_URI,
+            arrayOf(CalendarContract.Calendars._ID),
+            "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= ? AND ${CalendarContract.Calendars.VISIBLE} = 1",
+            arrayOf("500"),
+            "${CalendarContract.Calendars.IS_PRIMARY} DESC"
+        )
+        var idCalendario: Long? = null
+        cursor?.use { if (it.moveToFirst()) idCalendario = it.getLong(0) }
+        val cal = idCalendario ?: return false
+        val v = ContentValues().apply {
+            put(CalendarContract.Events.DTSTART, inicio)
+            put(CalendarContract.Events.DTEND, fim)
+            put(CalendarContract.Events.TITLE, titulo)
+            put(CalendarContract.Events.CALENDAR_ID, cal)
+            put(CalendarContract.Events.EVENT_TIMEZONE, java.util.TimeZone.getDefault().id)
+        }
+        return contentResolver.insert(CalendarContract.Events.CONTENT_URI, v) != null
+    }
+
+    private fun listarEventos(inicio: Long, fim: Long): List<Map<String, Any>> {
+        val colunas = arrayOf(
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.END,
+            CalendarContract.Instances.ALL_DAY
+        )
+        val lista = mutableListOf<Map<String, Any>>()
+        CalendarContract.Instances.query(contentResolver, colunas, inicio, fim)?.use { c ->
+            while (c.moveToNext()) {
+                lista.add(
+                    mapOf(
+                        "titulo" to (c.getString(0) ?: "Sem título"),
+                        "inicio" to c.getLong(1),
+                        "fim" to c.getLong(2),
+                        "diaInteiro" to (c.getInt(3) == 1)
+                    )
+                )
+            }
+        }
+        return lista.sortedBy { it["inicio"] as Long }.take(12)
     }
 
     // O Android não deixa trocar o nome do ícone principal na hora. O que dá para fazer é

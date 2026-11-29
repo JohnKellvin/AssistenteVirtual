@@ -14,7 +14,9 @@ class Capacidades {
 
   static const fazSemInternet = [
     'Marcar alarme e timer.',
-    'Abrir a agenda já preenchida com um compromisso (você confirma lá).',
+    'Marcar compromissos direto na agenda do celular (com permissão); sem permissão, abre a agenda preenchida para você confirmar.',
+    'Ler os seus compromissos de hoje, de amanhã ou da semana (com permissão de agenda).',
+    'Anotar gastos por voz ("gastei trinta reais no mercado") e dizer quanto gastou hoje, na semana ou no mês. Ficam só neste aparelho.',
     'Dizer as horas.',
     'Abrir qualquer aplicativo instalado pelo nome, da Play Store ou de APK.',
     'Abrir configurações do aparelho: Wi-Fi, Bluetooth, brilho, bateria, som, localização, rede, armazenamento, aplicativos e Não perturbe.',
@@ -28,6 +30,7 @@ class Capacidades {
     'Responder perguntas livres com IAs gratuitas, usando a próxima da fila se uma falhar.',
     'Pesquisar na web em perguntas de fatos, notícias, clima, preços e resultados.',
     'Usar trechos das suas notas do Obsidian, se a opção estiver ligada.',
+    'Dizer a previsão do tempo de hoje ou de amanhã na sua cidade ou na que você pedir.',
   ];
 
   static const fazSemInternetModelo = [
@@ -40,7 +43,7 @@ class Capacidades {
     'Tocar em botões ou digitar dentro de outros aplicativos.',
     'Ler notificações, mensagens ou e-mails.',
     'Controlar música ou vídeo.',
-    'Confirmar compromissos sozinho: ele só abre a agenda.',
+    'Ler banco, SMS ou extratos: os gastos só entram quando você diz.',
     'Fazer compras ou pagamentos.',
     'Ouvir ou acordar com o app fechado ou a tela apagada.',
   ];
@@ -51,19 +54,20 @@ class Capacidades {
     'beta 2.2': 'Chaves protegidas, erros claros das IAs, Obsidian como memória.',
     'beta 3': 'Indicador estilo player de mídia, notas do Obsidian, salvar ao sair, atalho com o nome.',
     'beta 3.1': 'Esta nota, escolha da voz e acordar chamando o nome.',
+    'beta 3.2': 'Tempo, agenda, gastos por voz, tela de chaves com guia e diagnóstico do modelo offline.',
   };
 
   /// Texto curto que entra no prompt da IA.
   static String paraPrompt() =>
       'Neste app você abre aplicativos e configurações, marca alarme, timer e compromisso, '
-      'mostra rotas, guarda lembranças e responde perguntas. Você NÃO envia mensagens, não liga '
+      'lê a agenda, anota gastos, diz a previsão do tempo, mostra rotas, guarda lembranças e responde perguntas. Você NÃO envia mensagens, não liga '
       'para contatos, não toca em botões de outros apps e não lê contatos, e-mails ou notificações: '
       'se pedirem isso, diga que ainda não consegue. Não afirme poderes que não estão aqui.';
 
   /// Resposta falada para "o que você sabe fazer?".
   static String resumoFalado(String tratamento) =>
       'Eu marco alarmes, timers e compromissos, abro aplicativos e configurações, traço rotas, '
-      'guardo o que o $tratamento pedir para lembrar e respondo perguntas, com internet ou com o '
+      'leio a agenda, anoto gastos, digo a previsão do tempo, guardo o que o $tratamento pedir para lembrar e respondo perguntas, com internet ou com o '
       'modelo offline. Não envio mensagens nem mexo dentro de outros aplicativos.';
 
   static String markdown(String nome) {

@@ -1,8 +1,27 @@
-# Assistente para Android, beta 3.1
+# Assistente para Android, beta 3.2
 
 Assistente de voz em Flutter para Android: esfera, voz em português, janelinha flutuante,
 stand-by, memória, pesquisa pela internet e modelo offline dentro do celular.
 Nome do assistente e tratamento ("Senhor") configuráveis.
+
+## Novidades da beta 3.2
+
+- **Chaves de integração**: as chaves de IA, de busca e o token do Hugging Face saíram da tela principal de
+  Configurações e ficam numa tela só. Cada serviço tem um guia passo a passo, botão para abrir o site certo,
+  botão para colar da área de transferência e botão "Testar chave", que diz na hora se funcionou.
+  Comece pelo Gemini ou pelo Groq: basta uma chave para o app responder.
+- **Modelo offline com diagnóstico**: o guia leva da conta no Hugging Face até o token. "Testar token" confere,
+  antes de baixar, se o token é válido e se a licença do Gemma foi aceita (o erro 403 quase sempre é isso). Se o
+  download falhar, o app mostra o motivo real (licença, token, espaço ou conexão) e o detalhe técnico.
+- **Previsão do tempo**: "previsão do tempo", "vai chover amanhã", "tempo em Recife". Usa o Open-Meteo,
+  sem chave, e precisa de internet. Defina a sua cidade em Configurações.
+- **Agenda**: "o que tenho hoje / amanhã / na semana" lê os compromissos do celular. "Marca dentista amanhã às 15"
+  agora grava direto na agenda (com permissão de agenda). Sem permissão, abre a agenda preenchida.
+- **Gastos por voz**: "gastei trinta reais no mercado", "quanto gastei esta semana", "apaga o último gasto".
+  Ficam só neste aparelho, sem criptografia, e não passam pela IA. O app não lê banco nem SMS.
+- Ficaram de fora: modo silêncio, vozes novas de fora, ler e-mails e silêncio quando o chefe ligar.
+- O guia das chaves depende dos sites dos serviços, que mudam de tela. Se um botão não existir, procure por
+  "API keys" no painel.
 
 ## Novidades da beta 3.1
 
@@ -34,14 +53,14 @@ Nome do assistente e tratamento ("Senhor") configuráveis.
 
 1. Cada envio para a branch `main` inicia o fluxo **Gerar APK**.
 2. Para baixar um build de teste, abra **Actions**, selecione a execução e baixe `jarvis-apk` em **Artifacts**.
-3. Depois que a compilação passar, envie a tag `v3.1.0-beta.1` para publicar a versão Beta 3.1:
+3. Depois que a compilação passar, envie a tag `v3.2.0-beta.1` para publicar a versão Beta 3.2:
 
    ```bash
-   git tag v3.1.0-beta.1
-   git push origin v3.1.0-beta.1
+   git tag v3.2.0-beta.1
+   git push origin v3.2.0-beta.1
    ```
 
-   O fluxo compila o APK e o anexa à pré-release **Assistente Beta 3.1** em **Releases**.
+   O fluxo compila o APK e o anexa à pré-release **Assistente Beta 3.2** em **Releases**.
 4. Instale o `app-release.apk` (o Android pode pedir para liberar fontes desconhecidas).
 
 Se a compilação falhar, abra o passo que ficou vermelho e envie o texto do erro.
@@ -82,14 +101,14 @@ O app cria a nota `Assistente - Memoria.md` com o perfil, fatos lembrados e conv
 esses dados ao abrir e continua com a cópia local se a pasta ficar indisponível. As chaves de API ficam
 nas configurações do app, fora da nota.
 
-**Perguntas livres com internet:** em Configurações, cole chaves de uma ou mais IAs. Ele tenta na ordem
+**Perguntas livres com internet:** em Configurações > Chaves de integração, siga o guia e cole a chave de uma ou mais IAs. Ele tenta na ordem
 e, se uma falhar, usa a próxima: Gemini (aistudio.google.com), Groq (console.groq.com), Mistral,
 OpenRouter, Cerebras, Cohere, NVIDIA. A disponibilidade de planos grátis e modelos muda com o tempo.
 Buscadores opcionais: Tavily, Serper, Brave. Sem chave de busca, ele usa Wikipedia e DuckDuckGo,
 que respondem menos.
 
 **Perguntas livres sem internet:** modelo Gemma 3 de 1 bilhão de parâmetros dentro do celular
-(cerca de 584 MB). Em Configurações > Modelo offline, cole um token do Hugging Face e toque em baixar.
+(cerca de 584 MB). Em Configurações > Chaves de integração > Modelo offline, cole um token do Hugging Face e toque em baixar.
 O Gemma é um modelo protegido: crie conta grátis em huggingface.co, aceite a licença em
 huggingface.co/litert-community/Gemma3-1B-IT e crie um token de leitura.
 No A17 de 4 GB de RAM, a resposta pode levar vários segundos e ele erra mais que as IAs da internet.

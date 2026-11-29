@@ -3,7 +3,7 @@ name: Gerar APK
 on:
   push:
     branches: [main]
-    tags: ["v3.1.0-beta.*"]
+    tags: ["v3.2.0-beta.*"]
   workflow_dispatch:
 
 permissions:
@@ -49,13 +49,13 @@ jobs:
             build/app/outputs/flutter-apk/app-release.apk
             pubspec.lock
 
-      - name: Publicar release Beta 3.1
-        if: startsWith(github.ref, 'refs/tags/v3.1.0-beta.')
+      - name: Publicar release Beta 3.2
+        if: startsWith(github.ref, 'refs/tags/v3.2.0-beta.')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
             build/app/outputs/flutter-apk/app-release.apk \
-            --title "Assistente Beta 3.1" \
-            --notes "Assistente para Android. Nota do Obsidian com o que o assistente faz em cada versão, escolha da voz e acordar chamando o nome com o app aberto." \
+            --title "Assistente Beta 3.2" \
+            --notes "Assistente para Android. Previsão do tempo, leitura e criação de compromissos na agenda, gastos por voz, tela de chaves de integração com guia e testes, e diagnóstico do download do modelo offline." \
             --prerelease

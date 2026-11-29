@@ -2,9 +2,12 @@ import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'capacidades.dart';
 import 'cofre_obsidian.dart';
+import 'gastos.dart';
 import 'memoria.dart';
 import 'modelo_local.dart';
+import 'numeros.dart';
 import 'provedores.dart';
+import 'tempo.dart';
 
 /// Uma ação que o app executa no Android.
 class AcaoPedida {
@@ -128,6 +131,63 @@ class Cerebro {
       return Resposta('Para que horas, $tratamento?');
     }
 
+    // Previsão do tempo (Open-Meteo, precisa de internet)
+    if (RegExp(r'\b(previsão do tempo|previsao do tempo|vai chover|como está o tempo|como esta o tempo|temperatura (hoje|amanhã|amanha|em|de|na|no)|clima (hoje|amanhã|amanha|em|de|na|no))').hasMatch(t)) {
+      final amanha = t.contains('amanhã') || t.contains('amanha');
+      final semDia = t.replaceAll(RegExp(r'\b(hoje|amanhã|amanha)\b'), ' ').trim();
+      final c = RegExp(r'\b(?:em|de|para|pra|na|no)\s+([a-zà-ÿ ]{3,40}?)\s*$').firstMatch(semDia);
+      var cidade = c?.group(1)?.replaceFirst(RegExp(r'^(a|o|as|os)\s+'), '').trim();
+      if (cidade == 'semana' || cidade == 'tarde' || cidade == 'noite') cidade = null;
+      return Resposta(await Tempo.resumo(prefs, cidade, amanha: amanha, tratamento: tratamento));
+    }
+
+    // Ler a agenda: "o que tenho hoje", "meus compromissos de amanhã"
+    if (RegExp(r'\b(minha agenda|meus compromissos|o que (eu )?tenho (hoje|amanhã|amanha|na semana|essa semana|esta semana)|que compromissos|tenho (algum )?compromisso)').hasMatch(t) &&
+        !RegExp(r'\b(marca|marcar|agendar|adiciona|adicionar|cria|criar|coloca|colocar)\b').hasMatch(t)) {
+      final dia = t.contains('semana') ? 'semana' : (t.contains('amanhã') || t.contains('amanha')) ? 'amanha' : 'hoje';
+      return Resposta('Vendo a agenda, $tratamento.',
+          acao: AcaoPedida('agenda_ler', {'dia': dia, 'tratamento': tratamento}));
+    }
+
+    // Gastos por voz (ficam só neste aparelho)
+    final gastos = Gastos(prefs);
+    if (RegExp(r'(apaga|apague|remove|remova|desfaz|desfaça).*(último|ultimo).*gasto').hasMatch(t)) {
+      final g = await gastos.apagarUltimo();
+      return Resposta(g == null
+          ? 'Não há gastos registrados, $tratamento.'
+          : 'Apaguei o último gasto, de ${Gastos.falado(g.valor)}, $tratamento.');
+    }
+    if (RegExp(r'quanto (eu )?(gastei|gasto)|meus gastos|total de gastos|resumo (dos )?gastos').hasMatch(t)) {
+      final agora = DateTime.now();
+      final hoje0 = DateTime(agora.year, agora.month, agora.day);
+      final DateTime desde;
+      final String periodo;
+      if (t.contains('hoje')) {
+        desde = hoje0;
+        periodo = 'hoje';
+      } else if (t.contains('semana')) {
+        desde = hoje0.subtract(const Duration(days: 6));
+        periodo = 'nos últimos sete dias';
+      } else {
+        desde = DateTime(agora.year, agora.month, 1);
+        periodo = 'neste mês';
+      }
+      final total = gastos.total(desde);
+      if (total <= 0) return Resposta('Nenhum gasto registrado $periodo, $tratamento.');
+      final m = gastos.maior(desde);
+      final extra = (m == null || m.desc.isEmpty) ? '' : ' O maior foi ${Gastos.falado(m.valor)} em ${m.desc}.';
+      return Resposta('Foram ${Gastos.falado(total)} $periodo, $tratamento.$extra');
+    }
+    if (RegExp(r'\b(gastei|paguei|comprei)\b|(registra|registrar|anota|anotar|adiciona|adicionar)\s+(um\s+)?gasto').hasMatch(t)) {
+      final v = Numeros.valorFalado(t);
+      if (v == null || v <= 0) {
+        return Resposta('Não entendi o valor, $tratamento. Diga, por exemplo: gastei trinta reais no mercado.');
+      }
+      final desc = _descGasto(t);
+      await gastos.registrar(v, desc);
+      return Resposta('Anotado: ${Gastos.falado(v)}${desc.isEmpty ? '' : ' em $desc'}, $tratamento.');
+    }
+
     // Calendário: "marca reunião amanhã às 15", "agenda dentista dia 20"
     if (RegExp(r'\b(marca|marcar|agenda|agendar|compromisso|evento|lembrete)\b').hasMatch(t)) {
       final data = _dataEm(t);
@@ -139,8 +199,8 @@ class Cerebro {
           .trim();
       if (titulo.isEmpty) titulo = 'Compromisso';
       final quando = (data ?? DateTime.now()).add(Duration(hours: h?.hora ?? 9, minutes: h?.minuto ?? 0));
-      return Resposta('Abrindo o calendário com isso, $tratamento.',
-          acao: AcaoPedida('evento', {'titulo': titulo, 'inicio': quando.millisecondsSinceEpoch.toString()}));
+      return Resposta('Marcando na agenda, $tratamento.',
+          acao: AcaoPedida('evento', {'titulo': titulo, 'inicio': quando.millisecondsSinceEpoch.toString(), 'tratamento': tratamento}));
     }
 
     // Memória: "lembra que eu moro em Salvador", "esquece isso", "conversa nova"
@@ -300,6 +360,18 @@ class Cerebro {
           : 'Encontrei as chaves, $tratamento, mas as IAs falharam: $causas. Revise as configurações.');
     }
     return Resposta('O modelo offline está instalado, mas falhou ao responder. Feche e abra o app e tente novamente.');
+  }
+
+  String _descGasto(String t) {
+    final ms = RegExp(r'\b(?:no|na|nos|nas|em|com|num|numa|pra|para|de|do|da)\s+([a-zà-ÿ ]{2,40})$')
+        .allMatches(t.trim())
+        .toList();
+    if (ms.isEmpty) return '';
+    return ms.first
+        .group(1)!
+        .replaceAll(RegExp(r'\b(hoje|ontem|agora|reais|real)\b'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
   }
 
   List<String> _termosDe(String t) {
