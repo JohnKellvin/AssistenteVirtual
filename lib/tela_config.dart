@@ -10,6 +10,8 @@ import 'janela.dart';
 import 'modelo_local.dart';
 import 'provedores.dart';
 import 'tela_chaves.dart';
+import 'tela_diagnostico.dart';
+import 'tutorial.dart';
 import 'versao.dart';
 import 'voz.dart';
 
@@ -49,6 +51,7 @@ class _TelaConfigState extends State<TelaConfig> {
   double _velocidade = 0.5;
   double _tom = 1.0;
   bool _acordarVoz = false;
+  bool _confirmarAntes = true;
   bool _cofreConectado = false;
   String _msgMemoria = '';
 
@@ -75,6 +78,7 @@ class _TelaConfigState extends State<TelaConfig> {
     _indicadorMidia = p.getBool('indicador_midia') ?? true;
     _usarNotas = p.getBool('usar_notas') ?? false;
     _acordarVoz = p.getBool('acordar_por_voz') ?? false;
+    _confirmarAntes = p.getBool('confirmar_antes') ?? true;
     _vozNome = p.getString('voz_nome') ?? '';
     _vozLocale = p.getString('voz_locale') ?? '';
     _velocidade = p.getDouble('voz_velocidade') ?? 0.5;
@@ -144,6 +148,7 @@ class _TelaConfigState extends State<TelaConfig> {
       await p.setBool('janelinha', _janelinha);
       await p.setBool('indicador_midia', _indicadorMidia);
       await p.setBool('acordar_por_voz', _acordarVoz);
+      await p.setBool('confirmar_antes', _confirmarAntes);
       await p.setString('voz_nome', _vozNome);
       await p.setString('voz_locale', _vozLocale);
       await p.setDouble('voz_velocidade', _velocidade);
@@ -625,6 +630,35 @@ class _TelaConfigState extends State<TelaConfig> {
             ),
             value: _acordarVoz,
             onChanged: (v) => setState(() => _acordarVoz = v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Confirmar antes de marcar'),
+            subtitle: const Text(
+              'Antes de gravar alarme, lembrete ou compromisso, ele repete o que entendeu e pergunta "Confirma?". Recomendado: evita marcar horário errado.',
+            ),
+            value: _confirmarAntes,
+            onChanged: (v) => setState(() => _confirmarAntes = v),
+          ),
+          _titulo('Ajuda'),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.health_and_safety_outlined),
+            title: const Text('Diagnóstico'),
+            subtitle: const Text('Mostra o que está funcionando e gera um relatório para pedir ajuda.'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => TelaDiagnostico(prefs: widget.prefs)),
+            ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.school_outlined),
+            title: const Text('Rever o tutorial'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => Tutorial(prefs: widget.prefs)),
+            ),
           ),
           OutlinedButton.icon(
             onPressed: _criarAtalho,

@@ -216,6 +216,7 @@ class NucleoPesquisa {
     String sistema,
     String pergunta, {
     List<ResultadoBusca> fontes = const [],
+    double temperatura = 0.3,
   }) async {
     final contexto = fontes.isEmpty
         ? pergunta
@@ -233,8 +234,8 @@ class NucleoPesquisa {
       final k = entrada.value;
       try {
         final r = await (p.gemini
-                ? _gemini(p, k, sistema, contexto)
-                : _openai(p, k, sistema, contexto))
+                ? _gemini(p, k, sistema, contexto, temperatura)
+                : _openai(p, k, sistema, contexto, temperatura))
             .timeout(const Duration(seconds: 20));
         if (r != null && r.trim().isNotEmpty) {
           return ResultadoIA(r.trim(), configurados.length, falhas);
@@ -306,8 +307,9 @@ class NucleoPesquisa {
     ProvedorIA p,
     String k,
     String sistema,
-    String texto,
-  ) async {
+    String texto, [
+    double temperatura = 0.3,
+  ]) async {
     final r = await http.post(
       Uri.parse(p.url),
       headers: {
@@ -318,6 +320,7 @@ class NucleoPesquisa {
         'model': prefs.getString('modelo_${p.id}') ?? p.modelo,
         // Modelos de raciocínio podem consumir tokens internos antes da fala.
         'max_tokens': (p.id == 'nvidia' || p.id == 'groq') ? 1024 : 300,
+        'temperature': temperatura,
         'messages': [
           {'role': 'system', 'content': sistema},
           {'role': 'user', 'content': texto},
@@ -333,8 +336,9 @@ class NucleoPesquisa {
     ProvedorIA p,
     String k,
     String sistema,
-    String texto,
-  ) async {
+    String texto, [
+    double temperatura = 0.3,
+  ]) async {
     final modelo = prefs.getString('modelo_${p.id}') ?? p.modelo;
     final r = await http.post(
       Uri.parse('${p.url}$modelo:generateContent'),
@@ -353,7 +357,7 @@ class NucleoPesquisa {
             ],
           },
         ],
-        'generationConfig': {'maxOutputTokens': 300},
+        'generationConfig': {'maxOutputTokens': 300, 'temperature': temperatura},
       }),
     );
     if (r.statusCode != 200) throw _FalhaHttpIA(r.statusCode);

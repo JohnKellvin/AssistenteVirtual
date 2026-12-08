@@ -5,6 +5,7 @@ import 'package:installed_apps/installed_apps.dart';
 import 'package:installed_apps/app_info.dart';
 import 'agenda.dart';
 import 'cerebro.dart';
+import 'lembretes.dart';
 
 /// Executa as ações no Android usando intents do sistema.
 /// Devolve uma frase se algo deu errado, ou null se deu certo.
@@ -163,6 +164,14 @@ class Acoes {
               lista,
               dia == 'amanha' ? 'amanhã' : dia == 'semana' ? 'nesta semana' : 'hoje',
               trat);
+        case 'lembrete':
+          final quandoMs = int.parse(a.dados['inicio']!);
+          final agendou = await Lembretes.agendar(
+              a.dados['titulo']!, DateTime.fromMillisecondsSinceEpoch(quandoMs));
+          if (!agendou) {
+            return 'Não consegui agendar o lembrete, ${a.dados['tratamento'] ?? 'Senhor'}. Confira se as notificações estão liberadas.';
+          }
+          return null;
         case 'ligar':
           await AndroidIntent(
             action: 'android.intent.action.DIAL',

@@ -1,7 +1,7 @@
 name: jarvis_android
 description: Assistente de voz offline para Android.
 publish_to: "none"
-version: 3.2.0-beta.1+8
+version: 3.3.0-beta.1+9
 
 environment:
   sdk: ">=3.3.0 <4.0.0"

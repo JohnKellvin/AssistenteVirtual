@@ -8,6 +8,8 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'acoes.dart';
 import 'capacidades.dart';
 import 'despertar.dart';
+import 'entendedor.dart';
+import 'tutorial.dart';
 import 'voz.dart';
 import 'cerebro.dart';
 import 'esfera.dart';
@@ -39,6 +41,8 @@ class _TelaPrincipalState extends State<TelaPrincipal>
   bool _enviando = false;
   String _indicadorEnviado = '';
   int _falhasVigia = 0;
+  Resposta? _pendente; // ação que espera um "sim" do dono
+  DateTime? _pendenteDesde;
   bool _acordando = false;
 
   String get nome => widget.prefs.getString('nome') ?? 'Jarvis';
@@ -91,6 +95,8 @@ class _TelaPrincipalState extends State<TelaPrincipal>
     _boca.setCompletionHandler(() {
       if (mounted) setState(() => _estado = EstadoAssistente.pronto);
       if (_standby) _vigiar();
+      // Depois de perguntar "Confirma?", já fica ouvindo a resposta.
+      if (_pendente != null && !_standby) _comecarAOuvir();
     });
     final mic = await Permission.microphone.request();
     if (mic.isGranted) {
@@ -126,6 +132,11 @@ class _TelaPrincipalState extends State<TelaPrincipal>
     if (!_ouvidoPronto && mounted) {
       setState(
           () => _aviso = 'Libere o microfone nas configurações do Android.');
+    }
+    if (mounted && !(widget.prefs.getBool('tutorial_visto') ?? false)) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => Tutorial(prefs: widget.prefs)),
+      );
     }
     if (widget.prefs.getString('nome') == null && mounted) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _abrirConfig());
@@ -238,15 +249,46 @@ class _TelaPrincipalState extends State<TelaPrincipal>
     _enviando = false;
   }
 
+  Future<void> _falarResposta(String fala) async {
+    if (!mounted) return;
+    setState(() {
+      _resposta = fala;
+      _estado = EstadoAssistente.falando;
+    });
+    await _boca.speak(fala);
+  }
+
   Future<void> _processar(String texto) async {
     setState(() {
       _estado = EstadoAssistente.pensando;
       _resposta = '';
     });
-    final r =
-        await _cerebro.responder(texto, nome: nome, tratamento: tratamento);
+
+    // Resposta a um "Confirma?" feito há pouco.
+    final pend = _pendente;
+    final desde = _pendenteDesde;
+    _pendente = null;
+    _pendenteDesde = null;
+    if (pend != null && desde != null && DateTime.now().difference(desde) < const Duration(seconds: 90)) {
+      final t = Entendedor.normalizar(texto);
+      if (RegExp(r'^(sim|confirma|confirmo|pode|pode ser|isso|isso mesmo|certo|ok|claro|manda ver|positivo|fechado)\b').hasMatch(t)) {
+        final erro = await Acoes.executar(pend.acao!);
+        await _falarResposta(erro ?? pend.feito ?? 'Feito, $tratamento.');
+        return;
+      }
+      if (RegExp(r'^(nao|cancela|cancelar|deixa|esquece|nada|negativo|errado)\b').hasMatch(t)) {
+        await _falarResposta('Cancelado, $tratamento.');
+        return;
+      }
+      // Qualquer outra coisa é um comando novo: segue normalmente.
+    }
+
+    final r = await _cerebro.responder(texto, nome: nome, tratamento: tratamento);
     String fala = r.fala;
-    if (r.acao != null) {
+    if (r.confirmar && r.acao != null) {
+      _pendente = r;
+      _pendenteDesde = DateTime.now();
+    } else if (r.acao != null) {
       final erro = await Acoes.executar(r.acao!);
       if (erro != null) fala = erro;
     }

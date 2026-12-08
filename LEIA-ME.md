@@ -1,8 +1,34 @@
-# Assistente para Android, beta 3.2
+# Assistente para Android, beta 3.3
 
 Assistente de voz em Flutter para Android: esfera, voz em português, janelinha flutuante,
 stand-by, memória, pesquisa pela internet e modelo offline dentro do celular.
 Nome do assistente e tratamento ("Senhor") configuráveis.
+
+## Novidades da beta 3.3
+
+- **Leitor de horários refeito**: entende "às 7 e meia", "meio-dia", "meia-noite", "quinze para as três",
+  "três menos quinze", "15h30", "da manhã/tarde/noite", "daqui a duas horas", "em meia hora",
+  "dia 20 de dezembro", "20/12", dias da semana e "semana que vem". Se o horário de hoje já passou, ele usa
+  amanhã e avisa; se você disse "hoje" e já passou, ele pede outro horário. Se a frase começar com o nome do
+  assistente ("Sexta-feira, marca..."), o nome é ignorado, para não virar dia da semana.
+- **Confirmação antes de marcar**: antes de gravar alarme, lembrete ou compromisso, ele repete ("Dentista,
+  amanhã às 15 horas. Confirma?") e espera "sim". Já fica ouvindo a resposta. "Não" cancela. Dá para desligar em
+  Configurações.
+- **IA como intérprete (só com internet e chave)**: se as regras não entenderem a data ou a hora, a IA converte
+  a frase em JSON e o app confere cada valor antes de usar. A frase vai para a IA que responder.
+- **Lembretes por voz**: "me lembra de ligar para o João às 15" cria uma notificação na hora, mesmo com o app
+  fechado. Se o celular reiniciar, os lembretes pendentes são reagendados. Precisa das notificações liberadas.
+- **Alarme em data distante**: o alarme do relógio só toca no próximo horário. Acima de 24 horas, o app avisa e
+  usa uma notificação.
+- **Tela de diagnóstico** (Configurações > Ajuda): mostra microfone, reconhecimento de voz, vozes, internet,
+  notificações, agenda, chaves, modelo offline e o último erro, testa as chaves salvas e copia um relatório
+  (sem chaves) para colar numa conversa de ajuda.
+- **Tutorial** de três telas na primeira abertura, que também abre em Configurações > Rever o tutorial.
+- **Respostas das IAs mais firmes**: temperatura menor, o que reduz invenção.
+- **Testes automáticos**: o GitHub roda mais de 60 casos de horário, duração e título (`test/entendedor_test.dart`).
+  Esses testes nunca rodaram antes, então nesta primeira rodada NÃO bloqueiam o APK. Depois de uma execução verde,
+  apague a linha `continue-on-error: true` do passo "Rodar testes do leitor de horários" em
+  `.github/workflows/apk.yml`: aí uma falha nos testes impede o APK.
 
 ## Novidades da beta 3.2
 
@@ -53,14 +79,14 @@ Nome do assistente e tratamento ("Senhor") configuráveis.
 
 1. Cada envio para a branch `main` inicia o fluxo **Gerar APK**.
 2. Para baixar um build de teste, abra **Actions**, selecione a execução e baixe `jarvis-apk` em **Artifacts**.
-3. Depois que a compilação passar, envie a tag `v3.2.0-beta.1` para publicar a versão Beta 3.2:
+3. Depois que a compilação passar, envie a tag `v3.3.0-beta.1` para publicar a versão Beta 3.3:
 
    ```bash
-   git tag v3.2.0-beta.1
-   git push origin v3.2.0-beta.1
+   git tag v3.3.0-beta.1
+   git push origin v3.3.0-beta.1
    ```
 
-   O fluxo compila o APK e o anexa à pré-release **Assistente Beta 3.2** em **Releases**.
+   O fluxo compila o APK e o anexa à pré-release **Assistente Beta 3.3** em **Releases**.
 4. Instale o `app-release.apk` (o Android pode pedir para liberar fontes desconhecidas).
 
 Se a compilação falhar, abra o passo que ficou vermelho e envie o texto do erro.

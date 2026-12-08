@@ -13,7 +13,10 @@ class Capacidades {
   static const marca = 'ASSISTENTE_CAPACIDADES';
 
   static const fazSemInternet = [
-    'Marcar alarme e timer.',
+    'Marcar alarme e timer. Ele entende "às 7 e meia", "meio-dia", "quinze para as três", "daqui a duas horas" e dias da semana.',
+    'Criar lembretes por voz ("me lembra de ligar para o João às 15"), que aparecem como notificação na hora, mesmo com o app fechado.',
+    'Repetir o que entendeu e pedir "Confirma?" antes de gravar alarme, lembrete ou compromisso (dá para desligar).',
+    'Mostrar um diagnóstico do que está funcionando e um tutorial na primeira abertura.',
     'Marcar compromissos direto na agenda do celular (com permissão); sem permissão, abre a agenda preenchida para você confirmar.',
     'Ler os seus compromissos de hoje, de amanhã ou da semana (com permissão de agenda).',
     'Anotar gastos por voz ("gastei trinta reais no mercado") e dizer quanto gastou hoje, na semana ou no mês. Ficam só neste aparelho.',
@@ -45,6 +48,7 @@ class Capacidades {
     'Controlar música ou vídeo.',
     'Ler banco, SMS ou extratos: os gastos só entram quando você diz.',
     'Fazer compras ou pagamentos.',
+    'Tocar um alarme do relógio numa data distante: acima de 24 horas ele usa uma notificação.',
     'Ouvir ou acordar com o app fechado ou a tela apagada.',
   ];
 
@@ -55,18 +59,19 @@ class Capacidades {
     'beta 3': 'Indicador estilo player de mídia, notas do Obsidian, salvar ao sair, atalho com o nome.',
     'beta 3.1': 'Esta nota, escolha da voz e acordar chamando o nome.',
     'beta 3.2': 'Tempo, agenda, gastos por voz, tela de chaves com guia e diagnóstico do modelo offline.',
+    'beta 3.3': 'Leitor de horários refeito, confirmação antes de marcar, lembretes por voz, diagnóstico e tutorial.',
   };
 
   /// Texto curto que entra no prompt da IA.
   static String paraPrompt() =>
-      'Neste app você abre aplicativos e configurações, marca alarme, timer e compromisso, '
+      'Neste app você abre aplicativos e configurações, marca alarme, timer, lembrete e compromisso, '
       'lê a agenda, anota gastos, diz a previsão do tempo, mostra rotas, guarda lembranças e responde perguntas. Você NÃO envia mensagens, não liga '
       'para contatos, não toca em botões de outros apps e não lê contatos, e-mails ou notificações: '
       'se pedirem isso, diga que ainda não consegue. Não afirme poderes que não estão aqui.';
 
   /// Resposta falada para "o que você sabe fazer?".
   static String resumoFalado(String tratamento) =>
-      'Eu marco alarmes, timers e compromissos, abro aplicativos e configurações, traço rotas, '
+      'Eu marco alarmes, timers, lembretes e compromissos, abro aplicativos e configurações, traço rotas, '
       'leio a agenda, anoto gastos, digo a previsão do tempo, guardo o que o $tratamento pedir para lembrar e respondo perguntas, com internet ou com o '
       'modelo offline. Não envio mensagens nem mexo dentro de outros aplicativos.';
 

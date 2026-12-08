@@ -77,6 +77,22 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jarvis/lembretes").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "agendar" -> {
+                    val titulo = call.argument<String>("titulo") ?: "Lembrete"
+                    val quando = call.argument<Number>("quando")?.toLong()
+                    if (quando == null) {
+                        result.error("dados", "Falta o horário.", null)
+                        return@setMethodCallHandler
+                    }
+                    val id = ((quando xor titulo.hashCode().toLong()) and 0x7fffffffL).toInt()
+                    result.success(Lembretes.agendar(this, id, quando, titulo))
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jarvis/agenda").setMethodCallHandler { call, result ->
             when (call.method) {
                 "criar" -> {

@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'capacidades.dart';
+import 'entendedor.dart';
+import 'interprete.dart';
 import 'cofre_obsidian.dart';
 import 'gastos.dart';
 import 'memoria.dart';
@@ -20,7 +22,9 @@ class Resposta {
   final String fala;
   final AcaoPedida? acao;
   final bool dormir; // ordem de stand-by
-  Resposta(this.fala, {this.acao, this.dormir = false});
+  final bool confirmar; // a [fala] é uma pergunta; só executa a [acao] se o dono disser sim
+  final String? feito; // o que dizer depois de executar uma ação confirmada
+  Resposta(this.fala, {this.acao, this.dormir = false, this.confirmar = false, this.feito});
 }
 
 /// Cérebro do assistente.
@@ -109,26 +113,75 @@ class Cerebro {
   }
 
   Future<Resposta> responder(String fala, {required String nome, required String tratamento}) async {
-    final t = fala.toLowerCase().trim();
+    // Se a frase começar com o nome do assistente ("Sexta-feira, marca..."), tira o nome:
+    // sem isso "sexta" seria lida como o dia da semana.
+    final agora = DateTime.now();
+    var original = fala.trim();
+    final nomeMin = nome.toLowerCase().trim();
+    if (nomeMin.isNotEmpty && original.toLowerCase().startsWith(nomeMin)) {
+      original = original.substring(nomeMin.length).replaceFirst(RegExp(r'^[\s,.:!?;-]+'), '');
+    }
+    final t = original.toLowerCase();
 
-    // Timer: "timer de 5 minutos", "me avisa em 10 minutos"
-    if (t.contains('timer') || t.contains('cronômetro') || RegExp(r'(me avisa|me lembra).*em\s').hasMatch(t)) {
-      final n = _numeroEm(t);
-      if (n != null) {
-        final seg = t.contains('hora') ? n * 3600 : t.contains('segundo') ? n : n * 60;
+    // Timer: "timer de 5 minutos", "timer de uma hora e meia"
+    if (t.contains('timer') || t.contains('cronômetro') || t.contains('cronometro')) {
+      final seg = Entendedor.duracao(t);
+      if (seg != null && seg > 0) {
         return Resposta('Timer ligado, $tratamento.',
             acao: AcaoPedida('timer', {'segundos': '$seg'}));
       }
+      return Resposta('Por quanto tempo, $tratamento? Diga, por exemplo: timer de cinco minutos.');
     }
 
-    // Alarme: "alarme às 7", "me acorda às 6 e meia"
+    // Alarme: "alarme às 7", "me acorda às seis e meia", "alarme meio-dia"
     if (t.contains('alarme') || t.contains('me acorda') || t.contains('despertador')) {
-      final h = _horaEm(t);
-      if (h != null) {
-        return Resposta('Alarme marcado, $tratamento.',
-            acao: AcaoPedida('alarme', {'hora': '${h.hora}', 'minuto': '${h.minuto}'}));
+      var ag = Entendedor.quando(t, agora);
+      if (ag == null || ag.semHora) ag = await _interpretar(t, agora) ?? ag;
+      if (ag == null || ag.semHora) {
+        return Resposta('Para que horas, $tratamento? Diga, por exemplo: alarme às sete e meia.');
       }
-      return Resposta('Para que horas, $tratamento?');
+      if (ag.passado) return Resposta('Esse horário já passou, $tratamento. Diga outro.');
+      final quando = Entendedor.falar(ag.quando, agora);
+      final aviso = ag.aviso == null ? '' : 'Esse horário já passou hoje, então vou usar amanhã. ';
+      // O alarme do relógio só toca no próximo horário. Mais longe que isso, vira lembrete.
+      if (ag.quando.difference(agora) > const Duration(hours: 24)) {
+        return _confirmavel(
+          pergunta: '${aviso}O relógio só toca no próximo horário, então vou te avisar por notificação $quando.',
+          feito: 'Combinado, aviso $quando, $tratamento.',
+          acao: AcaoPedida('lembrete', {
+            'titulo': 'Alarme',
+            'inicio': ag.quando.millisecondsSinceEpoch.toString(),
+            'tratamento': tratamento,
+          }),
+        );
+      }
+      return _confirmavel(
+        pergunta: '${aviso}Alarme para $quando.',
+        feito: 'Alarme marcado para $quando, $tratamento.',
+        acao: AcaoPedida('alarme', {'hora': '${ag.quando.hour}', 'minuto': '${ag.quando.minute}'}),
+      );
+    }
+
+    // Lembrete por voz: "me lembra de ligar para o João às 3 da tarde"
+    if (RegExp(r'\b(me lembra|me lembre|me avisa|me avise|lembrete)\b').hasMatch(t)) {
+      var ag = Entendedor.quando(t, agora);
+      if (ag == null || ag.semHora) ag = await _interpretar(t, agora) ?? ag;
+      if (ag == null || ag.semHora) {
+        return Resposta('Para quando, $tratamento? Diga, por exemplo: me lembra de ligar para o João às 3 da tarde.');
+      }
+      if (ag.passado) return Resposta('Esse horário já passou, $tratamento. Diga outro.');
+      final titulo = Entendedor.titulo(original, Entendedor.gatilhoLembrete, 'Lembrete');
+      final quando = Entendedor.falar(ag.quando, agora);
+      final aviso = ag.aviso == null ? '' : 'Esse horário já passou hoje, então vou usar amanhã. ';
+      return _confirmavel(
+        pergunta: '${aviso}Lembrar de $titulo $quando.',
+        feito: 'Combinado, vou te lembrar $quando, $tratamento.',
+        acao: AcaoPedida('lembrete', {
+          'titulo': titulo,
+          'inicio': ag.quando.millisecondsSinceEpoch.toString(),
+          'tratamento': tratamento,
+        }),
+      );
     }
 
     // Previsão do tempo (Open-Meteo, precisa de internet)
@@ -188,19 +241,31 @@ class Cerebro {
       return Resposta('Anotado: ${Gastos.falado(v)}${desc.isEmpty ? '' : ' em $desc'}, $tratamento.');
     }
 
-    // Calendário: "marca reunião amanhã às 15", "agenda dentista dia 20"
-    if (RegExp(r'\b(marca|marcar|agenda|agendar|compromisso|evento|lembrete)\b').hasMatch(t)) {
-      final data = _dataEm(t);
-      final h = _horaEm(t);
-      var titulo = t
-          .replaceAll(RegExp(r'\b(marca|marcar|agenda|agendar|no calendário|na agenda|um|uma|para|pra|compromisso|evento)\b'), ' ')
-          .replaceAll(RegExp(r'(amanhã|amanha|hoje|depois de amanhã|segunda|terça|quarta|quinta|sexta|sábado|domingo|dia\s+\d+|às?\s+\d+.*)'), ' ')
-          .replaceAll(RegExp(r'\s+'), ' ')
-          .trim();
-      if (titulo.isEmpty) titulo = 'Compromisso';
-      final quando = (data ?? DateTime.now()).add(Duration(hours: h?.hora ?? 9, minutes: h?.minuto ?? 0));
-      return Resposta('Marcando na agenda, $tratamento.',
-          acao: AcaoPedida('evento', {'titulo': titulo, 'inicio': quando.millisecondsSinceEpoch.toString(), 'tratamento': tratamento}));
+    // Calendário: "marca dentista amanhã às 15", "agenda reunião dia 20 às 14h30"
+    if (RegExp(r'\b(marca|marcar|agenda|agendar|compromisso|evento)\b').hasMatch(t)) {
+      var ag = Entendedor.quando(t, agora);
+      ag ??= await _interpretar(t, agora);
+      if (ag == null) {
+        return Resposta('Para quando, $tratamento? Diga, por exemplo: marca dentista amanhã às 15.');
+      }
+      if (ag.passado) return Resposta('Esse horário já passou, $tratamento. Diga outro.');
+      final titulo = Entendedor.titulo(original, Entendedor.gatilhoEvento, 'Compromisso');
+      final quando = Entendedor.falar(ag.quando, agora);
+      var aviso = '';
+      if (ag.semHora) {
+        aviso = 'Sem horário, vou usar 9 horas. ';
+      } else if (ag.aviso != null) {
+        aviso = 'Esse horário já passou hoje, então vou usar amanhã. ';
+      }
+      return _confirmavel(
+        pergunta: '${aviso}Marcar $titulo $quando.',
+        feito: 'Marquei $titulo $quando, $tratamento.',
+        acao: AcaoPedida('evento', {
+          'titulo': titulo,
+          'inicio': ag.quando.millisecondsSinceEpoch.toString(),
+          'tratamento': tratamento,
+        }),
+      );
     }
 
     // Memória: "lembra que eu moro em Salvador", "esquece isso", "conversa nova"
@@ -345,6 +410,8 @@ class Cerebro {
       return Resposta(resposta);
     }
     final instalado = await ModeloLocal.instalado(prefs);
+    await prefs.setString('ultimo_erro',
+        '${DateTime.now().toIso8601String().substring(0, 16)} · ${diagnosticoIA?.falhas.take(3).join('; ') ?? (temInternet ? 'sem resposta' : 'sem internet')}');
     if (!temInternet && !instalado) {
       return Resposta('Estou sem internet, $tratamento, e o modelo offline ainda não foi baixado. Dá para baixar nas configurações.');
     }
@@ -360,6 +427,20 @@ class Cerebro {
           : 'Encontrei as chaves, $tratamento, mas as IAs falharam: $causas. Revise as configurações.');
     }
     return Resposta('O modelo offline está instalado, mas falhou ao responder. Feche e abra o app e tente novamente.');
+  }
+
+  /// Pergunta "Confirma?" antes de marcar, se a opção estiver ligada (padrão: ligada).
+  Resposta _confirmavel({required String pergunta, required String feito, required AcaoPedida acao}) {
+    if (prefs.getBool('confirmar_antes') ?? true) {
+      return Resposta('$pergunta Confirma?', acao: acao, confirmar: true, feito: feito);
+    }
+    return Resposta(feito, acao: acao);
+  }
+
+  /// Usa a IA da internet (se houver chave) quando o leitor de regras não entendeu a data ou a hora.
+  Future<Agendamento?> _interpretar(String frase, DateTime agora) async {
+    if (!await _temInternet()) return null;
+    return Interprete.interpretar(prefs, frase, agora);
   }
 
   String _descGasto(String t) {

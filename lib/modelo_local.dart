@@ -55,7 +55,7 @@ class ModeloLocal {
           .replaceAll(tokenLimpo, '[TOKEN OCULTO]')
           .replaceAll(RegExp(r'hf_[A-Za-z0-9_-]+'), '[TOKEN OCULTO]');
       final detalhe = bruto.toLowerCase();
-      // Guarda o diagnóstico para a tela, removendo qualquer token que a biblioteca inclua no erro.
+      // Guarda o diagnóstico para a tela, removendo tokens que a biblioteca inclua no erro.
       ultimoErro = seguro.length > 400 ? seguro.substring(0, 400) : seguro;
       if (detalhe.contains('403') || detalhe.contains('forbidden')) {
         return 'Erro 403: o Hugging Face recusou o arquivo. A causa mais comum é não ter aceito a licença do Gemma com a MESMA conta do token. Use "Testar token" e siga o guia.';
